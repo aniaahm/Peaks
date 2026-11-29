@@ -1812,7 +1812,10 @@ a {
 // prevent Watchlist entries from being displayed or saved.
 function safeSetWatchlistCache(list) {
   try {
-    const lightweight = (list || []).map(item => ({ ...item, poster: '' }));
+    const lightweight = (list || []).map(item => ({
+      ...item,
+      poster: typeof item.poster === 'string' && item.poster.startsWith('data:image') ? '' : (item.poster || '')
+    }));
     localStorage.setItem('peaks_watchlist', JSON.stringify(lightweight));
   } catch (e) {
     console.warn('Watchlist cache skipped:', e);

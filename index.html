@@ -97,11 +97,6 @@ a {
    same scrollbar, same .editorial-title serif treatment, same fade-in.
    Everything below is additive and scoped to the planner page. */
 
-
-
-    to { opacity: 1; transform: translateY(0); }
-}
-
 /* ---------- little decorative sparkle by the page title ---------- */
 .deco-sparkle {
     position: absolute;
@@ -1978,24 +1973,7 @@ async function loadUserCloudData() {
     }
 }
 
-        function switchApp(appKey) {
-            ['portal-screen', 'watchlist-app', 'musiclist-app', 'comiclist-app', 'readlist-app', 'plan-app'].forEach(id => {
-                document.getElementById(id).classList.add('hidden');
-            });
-            document.getElementById(`${appKey}-app`).classList.remove('hidden');
-            if (appKey === 'watchlist') renderWatchlist();
-            if (appKey === 'musiclist') renderMusiclist();
-            if (appKey === 'comiclist') comicManager.render();
-            if (appKey === 'readlist') readManager.render();
-            if (appKey === 'plan') renderPlanAll();
-        }
-
-        function returnToPortal() {
-            ['watchlist-app', 'musiclist-app', 'comiclist-app', 'readlist-app', 'plan-app'].forEach(id => {
-                document.getElementById(id).classList.add('hidden');
-            });
-            document.getElementById('portal-screen').classList.remove('hidden');
-        }
+        // switchApp and returnToPortal are defined in the PEAKS extensions block below.
 
         // --- WATCHLIST LOGIC ---
         let currentWatchTab = 'all';
@@ -2166,10 +2144,6 @@ async function loadUserCloudData() {
 
         async function saveWatchEntry(e) {
             e.preventDefault();
-            if (currentUser) {
-                try { await ensureCoreTableLoaded('watchlist'); }
-                catch (err) { alert('Watchlist could not finish syncing. Your entry was not submitted to the cloud. Please retry.'); console.error(err); return; }
-            }
             const id = document.getElementById('w-form-id').value;
             const existing = id ? watchDatabase.find(i => i.id === id) : null;
             let entryData = {
@@ -2190,23 +2164,37 @@ async function loadUserCloudData() {
                 _synced: existing ? !!existing._synced : false
             };
 
-            const oldId = entryData.id;
-            try {
-                if (currentUser) entryData = await pushItemToCloud('watchlist', entryData);
-            } catch (err) {
-                console.error('Watchlist save failed:', err);
-                alert(`Watchlist cloud save failed: ${err.message || err}. Your entry has been kept locally; please retry when online.`);
-                entryData._synced = false;
-            }
-
-            const index = watchDatabase.findIndex(i => i.id === oldId);
+            const tempId = entryData.id;
+            const index = watchDatabase.findIndex(i => i.id === tempId);
             if (index !== -1) watchDatabase[index] = entryData;
             else watchDatabase.unshift(entryData);
 
             safeSetWatchlistCache(watchDatabase);
             closeWatchModal();
             closeWatchDetail();
-            renderWatchlist();
+
+            // Reset active filters so the newly saved entry is immediately visible
+            const searchEl = document.getElementById('watch-search');
+            const typeEl = document.getElementById('watch-filter-type');
+            if (searchEl) searchEl.value = '';
+            if (typeEl) typeEl.value = 'all';
+            setWatchTab('all');
+
+            if (currentUser) {
+                try {
+                    await ensureCoreTableLoaded('watchlist');
+                    const syncedItem = await pushItemToCloud('watchlist', entryData);
+                    const idx = watchDatabase.findIndex(i => i.id === tempId || i.id === syncedItem.id);
+                    if (idx !== -1) watchDatabase[idx] = syncedItem;
+                    else watchDatabase.unshift(syncedItem);
+                    safeSetWatchlistCache(watchDatabase);
+                    renderWatchlist();
+                } catch (err) {
+                    console.error('Watchlist save failed:', err);
+                    entryData._synced = false;
+                    safeSetWatchlistCache(watchDatabase);
+                }
+            }
         }
 
         function openWatchDetailView(id) {
@@ -2419,10 +2407,6 @@ async function loadUserCloudData() {
 
         async function saveMusicEntry(e) {
             e.preventDefault();
-            if (currentUser) {
-                try { await ensureCoreTableLoaded('musiclist'); }
-                catch (err) { alert('Musiclist could not finish syncing. Your entry was not submitted to the cloud. Please retry.'); console.error(err); return; }
-            }
             const id = document.getElementById('m-form-id').value;
             const existing = id ? musicDatabase.find(i => i.id === id) : null;
             let entryData = {
@@ -2442,23 +2426,37 @@ async function loadUserCloudData() {
                 _synced: existing ? !!existing._synced : false
             };
 
-            const oldId = entryData.id;
-            try {
-                if (currentUser) entryData = await pushItemToCloud('musiclist', entryData);
-            } catch (err) {
-                console.error('Musiclist save failed:', err);
-                alert(`Musiclist cloud save failed: ${err.message || err}. Your entry has been kept locally; please retry when online.`);
-                entryData._synced = false;
-            }
-
-            const index = musicDatabase.findIndex(i => i.id === oldId);
+            const tempId = entryData.id;
+            const index = musicDatabase.findIndex(i => i.id === tempId);
             if (index !== -1) musicDatabase[index] = entryData;
             else musicDatabase.unshift(entryData);
 
             localStorage.setItem('peaks_musiclist', JSON.stringify(musicDatabase));
             closeMusicModal();
             closeMusicDetail();
-            renderMusiclist();
+
+            // Reset active filters so the newly saved track is immediately visible
+            const searchEl = document.getElementById('music-search');
+            const genreEl = document.getElementById('music-filter-genre');
+            if (searchEl) searchEl.value = '';
+            if (genreEl) genreEl.value = 'all';
+            setMusicTab('all');
+
+            if (currentUser) {
+                try {
+                    await ensureCoreTableLoaded('musiclist');
+                    const syncedItem = await pushItemToCloud('musiclist', entryData);
+                    const idx = musicDatabase.findIndex(i => i.id === tempId || i.id === syncedItem.id);
+                    if (idx !== -1) musicDatabase[idx] = syncedItem;
+                    else musicDatabase.unshift(syncedItem);
+                    localStorage.setItem('peaks_musiclist', JSON.stringify(musicDatabase));
+                    renderMusiclist();
+                } catch (err) {
+                    console.error('Musiclist save failed:', err);
+                    entryData._synced = false;
+                    localStorage.setItem('peaks_musiclist', JSON.stringify(musicDatabase));
+                }
+            }
         }
 
         function openMusicDetailView(id) {
@@ -3791,23 +3789,29 @@ function fillEntryFormFrom(result) {
     document.getElementById('f-title').focus();
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('manual-add-btn').addEventListener('click', () => {
-        document.getElementById('entry-form').reset();
+function initPlanEntryFormHandlers() {
+    const manualBtn = document.getElementById('manual-add-btn');
+    const closeBtn = document.getElementById('entry-form-close');
+    const entryForm = document.getElementById('entry-form');
+    const searchInput = document.getElementById('search-input');
+    if (!manualBtn || !closeBtn || !entryForm || !searchInput || entryForm.dataset.bound === '1') return;
+    entryForm.dataset.bound = '1';
+
+    manualBtn.addEventListener('click', () => {
+        entryForm.reset();
         document.getElementById('f-artwork').value = '';
         document.getElementById('f-external-id').value = '';
         openEntryForm(`New entry · ${CATEGORIES[currentCategory].label}`);
         document.getElementById('f-title').focus();
     });
-    document.getElementById('entry-form-close').addEventListener('click', closeEntryForm);
+    closeBtn.addEventListener('click', closeEntryForm);
 
-    document.getElementById('entry-form').addEventListener('submit', (e) => {
+    entryForm.addEventListener('submit', (e) => {
         e.preventDefault();
-        // Save immediately. The initial cloud loader re-reads localStorage
-        // after its fetch, so it can merge this entry without blocking the form.
         const title = document.getElementById('f-title').value.trim();
         if (!title) return;
         const cat = CATEGORIES[currentCategory];
+        const goalInput = document.getElementById('f-goal');
         const item = {
             id: uid(),
             category: currentCategory,
@@ -3819,27 +3823,35 @@ document.addEventListener('DOMContentLoaded', () => {
             note: document.getElementById('f-note').value.trim(),
             externalId: document.getElementById('f-external-id').value || null,
             status: 'not-started',
-            progress: { current: 0, goal: cat.hasGoal ? (Number(document.getElementById('f-goal').value) || 0) : 0 },
+            progress: { current: 0, goal: cat.hasGoal ? (Number(goalInput?.value) || 0) : 0 },
             reaction: null,
             favorite: false,
             createdAt: new Date().toISOString(),
         };
         const period = getOrCreatePeriod(getCurrentPeriodKey());
+        if (!Array.isArray(period.items)) period.items = [];
         period.items.unshift(item);
         savePlanData();
         closeEntryForm();
+        searchInput.value = '';
+        document.getElementById('search-results').innerHTML = '';
         renderPlanAll();
     });
 
     let searchTimer = null;
-    document.getElementById('search-input').addEventListener('input', (e) => {
+    searchInput.addEventListener('input', (e) => {
         clearTimeout(searchTimer);
         const q = e.target.value.trim();
         const box = document.getElementById('search-results');
         if (q.length < 2) { box.innerHTML = ''; return; }
         searchTimer = setTimeout(() => runSearch(q), 400);
     });
-});
+}
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initPlanEntryFormHandlers);
+} else {
+    initPlanEntryFormHandlers();
+}
 
 /* ----------------------------------------------------------------------------
    SEARCH — one function per category, each returns a normalized array of
@@ -4018,9 +4030,10 @@ function currentPeriod() { return getOrCreatePeriod(getCurrentPeriodKey()); }
 
 function renderItems() {
     const period = planData.periods[getCurrentPeriodKey()];
-    const items = period ? period.items : [];
+    const items = Array.isArray(period?.items) ? period.items : [];
     const grid = document.getElementById('items-grid');
     const empty = document.getElementById('items-empty');
+    if (!grid || !empty) return;
     document.getElementById('items-count').textContent = items.length ? `${items.length} item${items.length === 1 ? '' : 's'}` : '';
 
     if (!items.length) {
@@ -4031,23 +4044,29 @@ function renderItems() {
     }
     empty.classList.add('hidden');
     grid.innerHTML = items.map(item => renderItemCard(item)).join('');
-    attachItemCardHandlers(items);
+    bindItemsGridDelegation();
 }
 
 function renderItemCard(item) {
-    const cat = CATEGORIES[item.category];
-    const statusMeta = STATUS_META[item.status];
+    const cat = CATEGORIES[item.category] || CATEGORIES.watch;
+    const statusKey = STATUS_META[item.status] ? item.status : 'not-started';
+    const statusMeta = STATUS_META[statusKey];
+    if (!item.progress || typeof item.progress !== 'object') {
+        item.progress = { current: 0, goal: 0 };
+    }
+    const goal = Number(item.progress.goal) || 0;
+    const current = Number(item.progress.current) || 0;
     const artHtml = item.artwork
-        ? `<img src="${item.artwork}" class="item-art" onerror="this.outerHTML='<div class=&quot;item-art-fallback&quot;>${cat.emoji}</div>'">`
+        ? `<img src="${escapeHtml(item.artwork)}" class="item-art" onerror="this.outerHTML='<div class=&quot;item-art-fallback&quot;>${cat.emoji}</div>'">`
         : `<div class="item-art-fallback">${cat.emoji}</div>`;
 
     let progressHtml = '';
-    if (cat.hasGoal && item.progress.goal > 0) {
-        const pct = Math.min(100, Math.round((item.progress.current / item.progress.goal) * 100));
+    if (cat.hasGoal && goal > 0) {
+        const pct = Math.min(100, Math.round((current / goal) * 100));
         progressHtml = `
             <div class="flex items-center gap-2">
                 <div class="progress-track flex-1"><div class="progress-fill" style="width:${pct}%"></div></div>
-                <span class="text-[10px] text-textMuted whitespace-nowrap">${item.progress.current} / ${item.progress.goal} ${cat.goalUnit}</span>
+                <span class="text-[10px] text-textMuted whitespace-nowrap">${current} / ${goal} ${cat.goalUnit}</span>
             </div>
             <div class="flex items-center gap-1.5">
                 <button type="button" class="icon-btn" data-action="dec" title="-1 ${cat.goalUnit}"><i class="fa-solid fa-minus"></i></button>
@@ -4093,59 +4112,72 @@ function renderItemCard(item) {
     `;
 }
 
-function attachItemCardHandlers(items) {
-    document.querySelectorAll('#items-grid .item-card').forEach(card => {
-        const id = card.dataset.id;
-        const item = items.find(i => i.id === id);
-        if (!item) return;
-        const cat = CATEGORIES[item.category];
+function bindItemsGridDelegation() {
+    const grid = document.getElementById('items-grid');
+    if (!grid || grid.dataset.delegated === '1') return;
+    grid.dataset.delegated = '1';
 
-        card.querySelector('[data-action="favorite"]')?.addEventListener('click', () => {
-            item.favorite = !item.favorite;
+    grid.addEventListener('click', (e) => {
+        const card = e.target.closest('.item-card');
+        if (!card) return;
+        const id = card.dataset.id;
+        const period = currentPeriod();
+        const item = (period.items || []).find(i => String(i.id) === String(id));
+        if (!item) return;
+        const cat = CATEGORIES[item.category] || CATEGORIES.watch;
+        if (!item.progress || typeof item.progress !== 'object') item.progress = { current: 0, goal: 0 };
+
+        const actionBtn = e.target.closest('[data-action]');
+        const reactionBtn = e.target.closest('[data-reaction]');
+
+        if (reactionBtn) {
+            const key = reactionBtn.dataset.reaction;
+            item.reaction = item.reaction === key ? null : key;
             savePlanData();
-            renderPlanAll();
-        });
-        card.querySelector('[data-action="status"]')?.addEventListener('click', () => {
+            renderItems();
+            renderRecap();
+            return;
+        }
+
+        if (!actionBtn) return;
+        const action = actionBtn.dataset.action;
+        if (action === 'note') return;
+
+        if (action === 'favorite') {
+            item.favorite = !item.favorite;
+        } else if (action === 'status') {
             const idx = STATUS_ORDER.indexOf(item.status);
             item.status = STATUS_ORDER[(idx + 1) % STATUS_ORDER.length];
             if (item.status === 'completed' && cat.hasGoal && item.progress.goal > 0) {
                 item.progress.current = item.progress.goal;
             }
-            savePlanData();
-            renderPlanAll();
-        });
-        card.querySelector('[data-action="delete"]')?.addEventListener('click', () => {
-            const period = currentPeriod();
-            period.items = period.items.filter(i => i.id !== id);
-            savePlanData();
-            renderPlanAll();
-        });
-        card.querySelector('[data-action="inc"]')?.addEventListener('click', () => {
-            item.progress.current = Math.min(item.progress.goal, item.progress.current + 1);
+        } else if (action === 'delete') {
+            period.items = period.items.filter(i => String(i.id) !== String(id));
+        } else if (action === 'inc') {
+            item.progress.current = Math.min(item.progress.goal, (Number(item.progress.current) || 0) + 1);
             if (item.progress.current >= item.progress.goal && item.progress.goal > 0) item.status = 'completed';
             else if (item.progress.current > 0) item.status = 'in-progress';
-            savePlanData();
-            renderPlanAll();
-        });
-        card.querySelector('[data-action="dec"]')?.addEventListener('click', () => {
-            item.progress.current = Math.max(0, item.progress.current - 1);
+        } else if (action === 'dec') {
+            item.progress.current = Math.max(0, (Number(item.progress.current) || 0) - 1);
             if (item.progress.current === 0) item.status = 'not-started';
             else if (item.progress.current < item.progress.goal) item.status = 'in-progress';
-            savePlanData();
-            renderPlanAll();
-        });
-        card.querySelectorAll('[data-reaction]').forEach(chip => {
-            chip.addEventListener('click', () => {
-                item.reaction = item.reaction === chip.dataset.reaction ? null : chip.dataset.reaction;
-                savePlanData();
-                renderPlanAll();
-            });
-        });
-        const noteBox = card.querySelector('[data-action="note"]');
-        noteBox?.addEventListener('change', () => {
-            item.note = noteBox.value.trim();
-            savePlanData();
-        });
+        }
+
+        savePlanData();
+        renderItems();
+        renderRecap();
+        renderPastPlans();
+    });
+
+    grid.addEventListener('input', (e) => {
+        const noteBox = e.target.closest('[data-action="note"]');
+        if (!noteBox) return;
+        const card = noteBox.closest('.item-card');
+        if (!card) return;
+        const item = (currentPeriod().items || []).find(i => String(i.id) === String(card.dataset.id));
+        if (!item) return;
+        item.note = noteBox.value;
+        savePlanData();
     });
 }
 
@@ -4177,7 +4209,8 @@ function renderRecap() {
     const favBox = document.getElementById('recap-favorite');
     const favorite = items.find(i => i.status === 'completed' && i.favorite);
     if (favorite) {
-        favBox.innerHTML = `<span class="font-semibold">${CATEGORIES[favorite.category].emoji} ${escapeHtml(favorite.title)}</span>`;
+        const favCat = CATEGORIES[favorite.category] || CATEGORIES.watch;
+        favBox.innerHTML = `<span class="font-semibold">${favCat.emoji} ${escapeHtml(favorite.title)}</span>`;
     } else {
         favBox.innerHTML = `<span class="text-textMuted">Mark a ♡ on something you finish!</span>`;
     }
@@ -4273,18 +4306,32 @@ function renderPlanAll() {
     renderPastPlans();
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('mode-weekly-btn').addEventListener('click', () => { currentMode = 'weekly'; renderPlanAll(); });
-    document.getElementById('mode-monthly-btn').addEventListener('click', () => { currentMode = 'monthly'; renderPlanAll(); });
-    document.getElementById('period-prev-btn').addEventListener('click', () => { shiftPeriod(-1); });
-    document.getElementById('period-next-btn').addEventListener('click', () => { shiftPeriod(1); });
-    document.getElementById('past-plan-close').addEventListener('click', closePastPlanModal);
-    document.getElementById('past-plan-modal').addEventListener('click', (e) => {
+function initPlanNavigationHandlers() {
+    const weeklyBtn = document.getElementById('mode-weekly-btn');
+    const monthlyBtn = document.getElementById('mode-monthly-btn');
+    const prevBtn = document.getElementById('period-prev-btn');
+    const nextBtn = document.getElementById('period-next-btn');
+    const pastClose = document.getElementById('past-plan-close');
+    const pastModal = document.getElementById('past-plan-modal');
+    if (!weeklyBtn || weeklyBtn.dataset.bound === '1') return;
+    weeklyBtn.dataset.bound = '1';
+
+    weeklyBtn.addEventListener('click', () => { currentMode = 'weekly'; renderPlanAll(); });
+    monthlyBtn.addEventListener('click', () => { currentMode = 'monthly'; renderPlanAll(); });
+    prevBtn.addEventListener('click', () => { shiftPeriod(-1); });
+    nextBtn.addEventListener('click', () => { shiftPeriod(1); });
+    pastClose.addEventListener('click', closePastPlanModal);
+    pastModal.addEventListener('click', (e) => {
         if (e.target.id === 'past-plan-modal') closePastPlanModal();
     });
 
     renderPlanAll();
-});
+}
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initPlanNavigationHandlers);
+} else {
+    initPlanNavigationHandlers();
+}
 
 function shiftPeriod(direction) {
     if (currentMode === 'monthly') {

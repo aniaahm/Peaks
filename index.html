@@ -1262,46 +1262,68 @@ a {
 
                     <!-- Entry form: filled automatically by a search pick, or opened blank via "Add Manually" -->
                     <form id="entry-form" class="hidden mt-5 pt-5 border-t border-borderSubtle">
-                        <div class="flex items-center justify-between mb-4">
-                            <p id="entry-form-title" class="text-xs uppercase tracking-widest text-textMuted font-medium">New item</p>
-                            <button type="button" id="entry-form-close" class="text-textMuted hover:text-textMain text-xs"><i class="fa-solid fa-xmark"></i></button>
-                        </div>
-                        <input type="hidden" id="f-artwork">
-                        <input type="hidden" id="f-external-id">
-                        <div class="grid sm:grid-cols-2 gap-3">
-                            <label class="entry-field sm:col-span-2">
-                                <span>Title</span>
-                                <input type="text" id="f-title" required placeholder="Title" class="entry-input">
-                            </label>
-                            <label class="entry-field" id="f-type-wrap">
-                                <span id="f-type-label">Type</span>
-                                <select id="f-type" class="entry-input"></select>
-                            </label>
-                            <label class="entry-field" id="f-creator-wrap">
-                                <span id="f-creator-label">Creator</span>
-                                <input type="text" id="f-creator" placeholder="—" class="entry-input">
-                            </label>
-                            <label class="entry-field" id="f-platform-wrap">
-                                <span id="f-platform-label">Platform</span>
-                                <input type="text" id="f-platform" placeholder="—" class="entry-input">
-                            </label>
-                            <label class="entry-field" id="f-goal-wrap">
-                                <span id="f-goal-label">Goal</span>
-                                <input type="number" min="0" id="f-goal" placeholder="0" class="entry-input">
-                            </label>
-                            <label class="entry-field sm:col-span-2">
-                                <span>Artwork URL <em>(optional)</em></span>
-                                <input type="text" id="f-artwork-url" placeholder="https://…" class="entry-input">
-                            </label>
-                            <label class="entry-field sm:col-span-2">
-                                <span>Note <em>(optional)</em></span>
-                                <input type="text" id="f-note" placeholder="A little note to future you…" class="entry-input">
-                            </label>
-                        </div>
-                        <div class="flex justify-end gap-2 mt-4">
-                            <button type="submit" class="btn-primary">Add to plan</button>
-                        </div>
-                    </form>
+    <div class="flex items-center justify-between mb-4">
+        <p id="entry-form-title" class="text-xs uppercase tracking-widest text-textMuted font-medium">New item</p>
+        <button type="button" id="entry-form-close" class="text-textMuted hover:text-textMain text-xs"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <input type="hidden" id="f-artwork">
+    <input type="hidden" id="f-external-id">
+    <div class="grid sm:grid-cols-2 gap-3">
+        <label class="entry-field sm:col-span-2">
+            <span>Title</span>
+            <input type="text" id="f-title" required placeholder="Title" class="entry-input">
+        </label>
+        <label class="entry-field" id="f-type-wrap">
+            <span id="f-type-label">Type</span>
+            <select id="f-type" class="entry-input"></select>
+        </label>
+        <label class="entry-field" id="f-creator-wrap">
+            <span id="f-creator-label">Creator</span>
+            <input type="text" id="f-creator" placeholder="—" class="entry-input">
+        </label>
+        <label class="entry-field" id="f-platform-wrap">
+            <span id="f-platform-label">Platform</span>
+            <input type="text" id="f-platform" placeholder="—" class="entry-input">
+        </label>
+        <label class="entry-field" id="f-goal-wrap">
+            <span id="f-goal-label">Goal</span>
+            <input type="number" min="0" id="f-goal" placeholder="0" class="entry-input">
+        </label>
+        <label class="entry-field sm:col-span-2">
+            <span>Artwork URL <em>(optional)</em></span>
+            <input type="text" id="f-artwork-url" placeholder="https://…" class="entry-input">
+        </label>
+        <div class="entry-field sm:col-span-2">
+            <span>Video URL <em>(optional — direct MP4 / WebM / Ogg)</em></span>
+            <div class="flex flex-col sm:flex-row gap-2">
+                <input type="text" id="f-video-url" placeholder="https://example.com/clip.mp4" class="entry-input flex-1">
+                <label class="shrink-0 px-4 py-2 rounded-xl border border-borderSubtle hover:border-textMain text-xs font-medium cursor-pointer bg-bgCard transition-colors flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-video text-[11px]"></i>
+                    <span id="f-video-upload-label">Upload Video</span>
+                    <input type="file" id="f-video-file" accept="video/mp4,video/webm,video/ogg" class="hidden">
+                </label>
+            </div>
+            <p id="f-video-status" class="text-[11px] text-textMuted mt-1 hidden"></p>
+            <div id="f-video-preview-wrap" class="hidden mt-2 p-3 rounded-xl bg-bgCard border border-borderSubtle space-y-2">
+                <video id="f-video-preview" autoplay muted loop playsinline controls class="w-full max-h-48 rounded-lg bg-black object-cover"></video>
+                <div class="flex items-center justify-between gap-2 text-[11px] text-textMuted">
+                    <span id="f-video-preview-note" class="truncate"></span>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" id="f-video-replace-btn" class="px-2.5 py-1 rounded-lg border border-borderSubtle hover:border-textMain text-textMain">Replace</button>
+                        <button type="button" id="f-video-remove-btn" class="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-600">Remove</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <label class="entry-field sm:col-span-2">
+            <span>Note <em>(optional)</em></span>
+            <input type="text" id="f-note" placeholder="A little note to future you…" class="entry-input">
+        </label>
+    </div>
+    <div class="flex justify-end gap-2 mt-4">
+        <button type="submit" class="btn-primary">Add to plan</button>
+    </div>
+</form>
                 </div>
             </section>
 
@@ -1639,9 +1661,15 @@ a {
                         </div>
                     </div>
                     <div class="flex flex-col gap-1.5">
-                        <label class="text-[11px] uppercase tracking-wider font-medium text-textMuted">Cover Image URL</label>
-                        <input type="url" id="formCoverUrl" placeholder="https://..." class="bg-bgMain border border-borderSubtle rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-textMain">
-                    </div>
+    <label class="text-[11px] uppercase tracking-wider font-medium text-textMuted">Cover Image URL / Upload</label>
+    <div class="flex items-center gap-2">
+        <input type="text" id="formCoverUrl" placeholder="https://..." class="flex-1 bg-bgMain border border-borderSubtle rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-textMain">
+        <label class="px-4 py-2.5 border border-borderSubtle hover:border-textMain rounded-xl text-xs cursor-pointer bg-bgMain transition-colors text-textMuted hover:text-textMain shrink-0">
+            Upload File
+            <input type="file" id="formCoverFile" accept="image/*" onchange="handleArchiveImageUpload(event, 'formCoverUrl')" class="hidden">
+        </label>
+    </div>
+</div>
                     <div class="flex flex-col gap-4">
                         <div class="flex items-center gap-2">
                             <input type="checkbox" id="formFavorite" class="w-4 h-4 accent-textMain rounded border-borderSubtle">
@@ -1733,9 +1761,15 @@ a {
                         </div>
                     </div>
                     <div class="flex flex-col gap-1.5">
-                        <label class="text-[11px] uppercase tracking-wider font-medium text-textMuted">Cover Image URL</label>
-                        <input type="url" id="readFormCoverUrl" placeholder="https://..." class="bg-bgMain border border-borderSubtle rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-textMain">
-                    </div>
+    <label class="text-[11px] uppercase tracking-wider font-medium text-textMuted">Cover Image URL / Upload</label>
+    <div class="flex items-center gap-2">
+        <input type="text" id="readFormCoverUrl" placeholder="https://..." class="flex-1 bg-bgMain border border-borderSubtle rounded-xl px-4 py-2.5 text-xs focus:outline-none focus:border-textMain">
+        <label class="px-4 py-2.5 border border-borderSubtle hover:border-textMain rounded-xl text-xs cursor-pointer bg-bgMain transition-colors text-textMuted hover:text-textMain shrink-0">
+            Upload File
+            <input type="file" id="readFormCoverFile" accept="image/*" onchange="handleArchiveImageUpload(event, 'readFormCoverUrl')" class="hidden">
+        </label>
+    </div>
+</div>
                     <div class="flex flex-col gap-4">
                         <div class="flex items-center gap-2">
                             <input type="checkbox" id="readFormFavorite" class="w-4 h-4 accent-textMain rounded border-borderSubtle">

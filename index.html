@@ -3479,16 +3479,20 @@ function getAutoRecapItems(category,year){
  }).map(x=>({id:`auto_${category}_${x.id}`,sourceId:x.id,title:x.title||'Untitled',artwork:category==='watchlist'?getWatchPoster(x):(x.coverUrl||x.cover||''),note:x.notes||'',_auto:true}));
 }
 function recapItemsForYear(category,year){
- const manual=(normalizeRecapYear(String(year)).items[category]||[]);
- const automatic=getAutoRecapItems(category,year);
+ const yearRec=normalizeRecapYear(String(year));
+ const manual=(yearRec.items[category]||[]);
+ const dismissedIds=new Set((yearRec.dismissed?.[category]||[]).map(String));
+ const automatic=getAutoRecapItems(category,year).filter(x=>!dismissedIds.has(String(x.sourceId)));
  const autoSourceIds=new Set(automatic.map(x=>String(x.sourceId)));
  const preservedManual=manual.filter(x=>!x.sourceId||!autoSourceIds.has(String(x.sourceId)));
  return [...automatic,...preservedManual];
 }
 function recapItemCard(item,category,index){
  const art=item.artwork||getWatchPoster(item)||item.poster||item.cover||item.coverUrl||'';
+ const safeCat=safeTextHTML(category);
+ const safeId=safeTextHTML(String(item.id||''));
  const image=art?`<img src="${safeTextHTML(art)}" alt="${safeTextHTML(item.title||'')}" class="w-full aspect-[2/3] object-cover bg-bgCard" loading="lazy" onerror="this.style.display='none';this.nextElementSibling?.classList.remove('hidden')"><div class="hidden w-full aspect-[2/3] bg-bgCard flex items-center justify-center text-textMuted/40"><i class="fa-solid fa-image text-2xl"></i></div>`:`<div class="w-full aspect-[2/3] bg-bgCard flex items-center justify-center text-textMuted/40"><i class="fa-solid fa-image text-2xl"></i></div>`;
- return `<button type="button" onclick="openRecapThought('${safeTextHTML(category)}',${index})" class="group text-left bg-bgSurface border border-borderSubtle rounded-2xl overflow-hidden shadow-editorial hover:shadow-editorial-hover hover:-translate-y-0.5 transition-all focus:outline-none focus:ring-2 focus:ring-textMain"><div class="overflow-hidden">${image}</div><div class="p-3"><h3 class="editorial-title text-lg leading-tight line-clamp-2">${safeTextHTML(item.title||'Untitled')}</h3></div></button>`;
+ return `<div class="group flex flex-col bg-bgSurface border border-borderSubtle rounded-2xl overflow-hidden shadow-editorial hover:shadow-editorial-hover hover:-translate-y-0.5 transition-all"><button type="button" onclick="openRecapThought('${safeCat}',${index})" class="flex-1 text-left focus:outline-none focus:ring-2 focus:ring-textMain"><div class="overflow-hidden">${image}</div><div class="p-3 pb-2"><h3 class="editorial-title text-lg leading-tight line-clamp-2">${safeTextHTML(item.title||'Untitled')}</h3></div></button><div class="px-3 pb-3 pt-1 flex justify-end"><button type="button" onclick="event.stopPropagation();removeRecapItem('${safeCat}','${safeId}')" class="text-[10px] font-medium px-2.5 py-1 rounded-full border border-borderSubtle text-rose-600 hover:border-rose-400 hover:bg-rose-50 transition-colors">Delete</button></div></div>`;
 }
 let activeRecapThought={category:null,year:null,itemId:null,sourceId:null,isAuto:false};
 function openRecapThought(category,index){
@@ -3556,7 +3560,7 @@ function addRecapArchiveItem(category,sourceId){
  rec.items[category].unshift(getRecapSourceItem(category,found));saveRecapLocal();saveExtraCloud('recap','PEAKS RECAP',recapDatabase);
  document.getElementById('recap-archive-search').value='';document.getElementById('recap-archive-results').innerHTML='';renderYearRecap();
 }
-function removeRecapItem(category,id){const rec=recapYearRecord();rec.items[category]=rec.items[category].filter(x=>String(x.id)!==String(id));saveRecapLocal();saveExtraCloud('recap','PEAKS RECAP',recapDatabase);renderYearRecap();}
+function removeRecapItem(category,id){if(!confirm('Delete this entry from your recap?'))return;const rec=recapYearRecord();if(String(id).startsWith('auto_')){const match=getAutoRecapItems(category,recapActiveYear).find(x=>String(x.id)===String(id));if(!rec.dismissed||typeof rec.dismissed!=='object')rec.dismissed={};if(!Array.isArray(rec.dismissed[category]))rec.dismissed[category]=[];if(match?.sourceId!=null&&!rec.dismissed[category].includes(String(match.sourceId)))rec.dismissed[category].push(String(match.sourceId));}rec.items[category]=rec.items[category].filter(x=>String(x.id)!==String(id));saveRecapLocal();saveExtraCloud('recap','PEAKS RECAP',recapDatabase);renderYearRecap();}
 function saveManualRecapItem(e){e.preventDefault();const title=document.getElementById('recap-entry-title').value.trim();if(!title)return;const rec=recapYearRecord();rec.items[recapActiveCategory].unshift({id:`manual_${Date.now()}`,title,creator:document.getElementById('recap-entry-creator').value.trim(),date:document.getElementById('recap-entry-date').value||String(recapActiveYear),note:document.getElementById('recap-entry-note').value.trim()});saveRecapLocal();saveExtraCloud('recap','PEAKS RECAP',recapDatabase);e.target.reset();e.target.classList.add('hidden');renderYearRecap();}
 function bindRecapUI(){
  if(recapBound)return;recapBound=true;

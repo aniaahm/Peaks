@@ -3911,15 +3911,166 @@ function openEntryForm(title) {
     document.getElementById('entry-form').classList.remove('hidden');
 }
 
+let planSessionVideoUrl = '';
+let planSessionVideoFileName = '';
+
+function handleArchiveImageUpload(event, targetInputId) {
+    const file = event.target?.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+        alert('Please choose an image file.');
+        event.target.value = '';
+        return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+        alert('Please choose an image under 2 MB so browser storage stays healthy.');
+        event.target.value = '';
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const input = document.getElementById(targetInputId);
+        if (input) input.value = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+function isDirectPlayableVideoUrl(url) {
+    if (!url || typeof url !== 'string') return false;
+    const trimmed = url.trim();
+    if (trimmed.startsWith('blob:')) return true;
+    try {
+        const parsed = new URL(trimmed, window.location.href);
+        if (!['http:', 'https:'].includes(parsed.protocol)) return false;
+        return /\.(mp4|webm|ogg|ogv|m4v)(\?|#|$)/i.test(parsed.pathname);
+    } catch (_) {
+        return false;
+    }
+}
+
+function classifyPlanVideoSource(rawUrl) {
+    const url = (rawUrl || '').trim();
+    if (!url) return { kind: 'none', src: '', message: '' };
+    if (url.startsWith('blob:')) {
+        return {
+            kind: 'direct',
+            src: url,
+            message: 'Session preview only — device videos are not saved permanently across reloads on GitHub Pages.'
+        };
+    }
+    if (isDirectPlayableVideoUrl(url)) {
+        return { kind: 'direct', src: url, message: '' };
+    }
+    let host = '';
+    try {
+        host = new URL(url).hostname.toLowerCase();
+    } catch (_) {
+        return {
+            kind: 'invalid',
+            src: '',
+            message: 'Enter a valid direct video link (.mp4, .webm, .ogg) or upload a video file.'
+        };
+    }
+    if (host.includes('kapwing.com')) {
+        return {
+            kind: 'unsupported',
+            src: '',
+            message: 'Kapwing page links are not direct video files and may block embedding. Paste a direct .mp4/.webm URL or upload a video clip.'
+        };
+    }
+    if (/(tiktok\.com|instagram\.com|youtube\.com|youtu\.be|facebook\.com|fb\.watch|x\.com|twitter\.com|vimeo\.com)/.test(host)) {
+        return {
+            kind: 'unsupported',
+            src: '',
+            message: 'Social or video-page links are not direct video streams. Paste a direct .mp4/.webm URL or upload a video clip.'
+        };
+    }
+    return {
+        kind: 'invalid',
+        src: '',
+        message: 'This URL does not look like a direct video file (.mp4, .webm, .ogg). If it fails to play on the card, your artwork cover will be shown instead.'
+    };
+}
+
+function clearPlanSessionVideo() {
+    if (planSessionVideoUrl && planSessionVideoUrl.startsWith('blob:')) {
+        try { URL.revokeObjectURL(planSessionVideoUrl); } catch (_) {}
+    }
+    planSessionVideoUrl = '';
+    planSessionVideoFileName = '';
+    const fileInput = document.getElementById('f-video-file');
+    if (fileInput) fileInput.value = '';
+}
+
+function updatePlanVideoPreview() {
+    const urlInput = document.getElementById('f-video-url');
+    const statusEl = document.getElementById('f-video-status');
+    const wrapEl = document.getElementById('f-video-preview-wrap');
+    const videoEl = document.getElementById('f-video-preview');
+    const noteEl = document.getElementById('f-video-preview-note');
+    const uploadLabel = document.getElementById('f-video-upload-label');
+    if (!urlInput || !statusEl || !wrapEl || !videoEl || !noteEl) return;
+
+    const typedUrl = urlInput.value.trim();
+    const activeSrc = planSessionVideoUrl || typedUrl;
+    const info = classifyPlanVideoSource(activeSrc);
+
+    if (uploadLabel) {
+        uploadLabel.textContent = planSessionVideoFileName ? 'Change Video' : 'Upload Video';
+    }
+
+    if (!activeSrc) {
+        statusEl.classList.add('hidden');
+        statusEl.textContent = '';
+        wrapEl.classList.add('hidden');
+        videoEl.removeAttribute('src');
+        videoEl.load();
+        return;
+    }
+
+    if (info.kind === 'direct') {
+        wrapEl.classList.remove('hidden');
+        videoEl.muted = true;
+        videoEl.loop = true;
+        videoEl.playsInline = true;
+        videoEl.src = info.src;
+        videoEl.load();
+        if (planSessionVideoUrl) {
+            noteEl.textContent = `${planSessionVideoFileName} (session-only preview)`;
+            statusEl.textContent = info.message;
+            statusEl.className = 'text-[11px] text-accentGold mt-1';
+            statusEl.classList.remove('hidden');
+        } else {
+            noteEl.textContent = typedUrl;
+            statusEl.classList.add('hidden');
+            statusEl.textContent = '';
+        }
+    } else {
+        wrapEl.classList.add('hidden');
+        videoEl.removeAttribute('src');
+        videoEl.load();
+        noteEl.textContent = '';
+        statusEl.textContent = info.message;
+        statusEl.className = 'text-[11px] text-rose-600 mt-1';
+        statusEl.classList.remove('hidden');
+    }
+}
+
 function closeEntryForm() {
-    document.getElementById('entry-form').reset();
-    document.getElementById('entry-form').classList.add('hidden');
+    const form = document.getElementById('entry-form');
+    if (form) {
+        form.reset();
+        form.classList.add('hidden');
+    }
+    clearPlanSessionVideo();
     document.getElementById('f-artwork').value = '';
     document.getElementById('f-external-id').value = '';
+    updatePlanVideoPreview();
     selectedResult = null;
 }
 
 function fillEntryFormFrom(result) {
+    clearPlanSessionVideo();
     openEntryForm(`Add to plan · ${CATEGORIES[currentCategory].label}`);
     document.getElementById('f-title').value = result.title || '';
     document.getElementById('f-type').value = result.type || CATEGORIES[currentCategory].types[0];
@@ -3927,9 +4078,11 @@ function fillEntryFormFrom(result) {
     document.getElementById('f-platform').value = result.platform || '';
     document.getElementById('f-artwork').value = result.artwork || '';
     document.getElementById('f-artwork-url').value = result.artwork || '';
+    document.getElementById('f-video-url').value = result.videoUrl || '';
     document.getElementById('f-external-id').value = result.externalId || '';
     document.getElementById('f-note').value = '';
     document.getElementById('search-results').innerHTML = '';
+    updatePlanVideoPreview();
     document.getElementById('f-title').focus();
 }
 
@@ -3938,17 +4091,61 @@ function initPlanEntryFormHandlers() {
     const closeBtn = document.getElementById('entry-form-close');
     const entryForm = document.getElementById('entry-form');
     const searchInput = document.getElementById('search-input');
+    const videoUrlInput = document.getElementById('f-video-url');
+    const videoFileInput = document.getElementById('f-video-file');
+    const replaceBtn = document.getElementById('f-video-replace-btn');
+    const removeBtn = document.getElementById('f-video-remove-btn');
     if (!manualBtn || !closeBtn || !entryForm || !searchInput || entryForm.dataset.bound === '1') return;
     entryForm.dataset.bound = '1';
 
     manualBtn.addEventListener('click', () => {
+        clearPlanSessionVideo();
         entryForm.reset();
         document.getElementById('f-artwork').value = '';
         document.getElementById('f-external-id').value = '';
+        updatePlanVideoPreview();
         openEntryForm(`New entry · ${CATEGORIES[currentCategory].label}`);
         document.getElementById('f-title').focus();
     });
     closeBtn.addEventListener('click', closeEntryForm);
+
+    if (videoUrlInput) {
+        videoUrlInput.addEventListener('input', () => {
+            if (planSessionVideoUrl && videoUrlInput.value.trim()) {
+                clearPlanSessionVideo();
+            }
+            updatePlanVideoPreview();
+        });
+    }
+
+    if (videoFileInput) {
+        videoFileInput.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            if (!file.type.startsWith('video/')) {
+                alert('Please choose a supported video file (MP4, WebM, or Ogg).');
+                e.target.value = '';
+                return;
+            }
+            clearPlanSessionVideo();
+            planSessionVideoUrl = URL.createObjectURL(file);
+            planSessionVideoFileName = file.name;
+            if (videoUrlInput) videoUrlInput.value = '';
+            updatePlanVideoPreview();
+        });
+    }
+
+    if (replaceBtn && videoFileInput) {
+        replaceBtn.addEventListener('click', () => videoFileInput.click());
+    }
+
+    if (removeBtn) {
+        removeBtn.addEventListener('click', () => {
+            clearPlanSessionVideo();
+            if (videoUrlInput) videoUrlInput.value = '';
+            updatePlanVideoPreview();
+        });
+    }
 
     entryForm.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -3956,6 +4153,10 @@ function initPlanEntryFormHandlers() {
         if (!title) return;
         const cat = CATEGORIES[currentCategory];
         const goalInput = document.getElementById('f-goal');
+        const typedVideoUrl = (document.getElementById('f-video-url')?.value || '').trim();
+        // Keep session blob URLs in memory only; never serialize blob: or video data into storage.
+        const savedVideoUrl = planSessionVideoUrl ? '' : typedVideoUrl;
+
         const item = {
             id: uid(),
             category: currentCategory,
@@ -3964,6 +4165,7 @@ function initPlanEntryFormHandlers() {
             creator: document.getElementById('f-creator').value.trim(),
             platform: document.getElementById('f-platform').value.trim(),
             artwork: document.getElementById('f-artwork-url').value.trim() || document.getElementById('f-artwork').value,
+            videoUrl: savedVideoUrl,
             note: document.getElementById('f-note').value.trim(),
             externalId: document.getElementById('f-external-id').value || null,
             status: 'not-started',
@@ -4199,9 +4401,17 @@ function renderItemCard(item) {
     }
     const goal = Number(item.progress.goal) || 0;
     const current = Number(item.progress.current) || 0;
-    const artHtml = item.artwork
+    const fallbackArtHtml = item.artwork
         ? `<img src="${escapeHtml(item.artwork)}" class="item-art" onerror="this.outerHTML='<div class=&quot;item-art-fallback&quot;>${cat.emoji}</div>'">`
         : `<div class="item-art-fallback">${cat.emoji}</div>`;
+
+    const videoInfo = classifyPlanVideoSource(item.videoUrl);
+    const artHtml = videoInfo.kind === 'direct'
+        ? `<div class="relative w-[3.4rem] h-[4.6rem] rounded-[0.6rem] overflow-hidden border border-borderSubtle bg-bgCard shrink-0">
+               <video src="${escapeHtml(videoInfo.src)}" autoplay muted loop playsinline class="w-full h-full object-cover pointer-events-none" onerror="const wrap=this.parentElement; if(wrap && wrap.nextElementSibling){ wrap.nextElementSibling.classList.remove('hidden'); } wrap && wrap.remove();"></video>
+           </div>
+           <div class="hidden">${fallbackArtHtml}</div>`
+        : fallbackArtHtml;
 
     let progressHtml = '';
     if (cat.hasGoal && goal > 0) {
